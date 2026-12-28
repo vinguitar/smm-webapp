@@ -96,10 +96,10 @@
   </main>
 
   <nav class="tabbar">
-    <button class="active" data-tab="weeks">Week</button>
-    <button data-tab="listening">Listening</button>
-    <button data-tab="showcase">Showcase</button>
-    <button data-tab="resources">Resources</button>
+    <button type="button" class="active" data-tab="weeks">Week</button>
+    <button type="button" data-tab="listening">Listening</button>
+    <button type="button" data-tab="showcase">Showcase</button>
+    <button type="button" data-tab="resources">Resources</button>
   </nav>
 
   <script>
@@ -124,7 +124,7 @@
     }
 
     function toEmbedUrl(raw = '') {
-      const url = raw.trim();
+      const url = (raw || '').trim();
       if (!url) return '';
       if (url.includes('/embed/') || url.includes('player.soundcloud.com') || url.includes('open.spotify.com/embed')) {
         return url;
@@ -132,13 +132,18 @@
       const ytShort = url.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
       if (ytShort) return `https://www.youtube.com/embed/${ytShort[1]}`;
       const ytWatch = url.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
-      if (ytWatch) return `https://www.youtube.com/embed/${ytWatch[1]}`; if (url.includes('open.spotify.com/')) { return url.replace('open.spotify.com/', 'open.spotify.com/embed/'); } if (url.includes('soundcloud.com/')) { return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&visual=true`;
+      if (ytWatch) return `https://www.youtube.com/embed/${ytWatch[1]}`;
+      if (url.includes('open.spotify.com/')) {
+        return url.replace('open.spotify.com/', 'open.spotify.com/embed/');
+      }
+      if (url.includes('soundcloud.com/')) {
+        return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&visual=true`;
       }
       return url;
     }
 
     function renderCards(tab, rows) {
-      if (!rows || !rows.length) {
+      if (!Array.isArray(rows) || !rows.length) {
         app.innerHTML = '<div class="empty">아직 등록된 항목이 없습니다.</div>';
         return;
       }
@@ -147,7 +152,8 @@
           <article class="card">
             <div class="meta">WEEK ${esc(r.week_number)}</div>
             <h2 class="title">${esc(r.title)}</h2>
-            <div class="desc">${esc(r.summary \vert{}\vert{} '')}</div>${r.checklist ? `<div class="desc" style="margin-top:8px;"><strong>체크리스트:</strong> ${esc(r.checklist)}</div>` : ''}
+            <div class="desc">${esc(r.summary || '')}</div>
+            ${r.checklist ? `<div class="desc" style="margin-top:8px;"><strong>체크리스트:</strong> ${esc(r.checklist)}</div>` : ''}
           </article>
         `).join('');
       } else if (tab === 'listening') {
@@ -155,9 +161,10 @@
           const embed = toEmbedUrl(r.embed_url);
           return `
             <article class="card">
-              <div class="meta">${esc(r.week_ref \vert{}\vert{} 'REFERENCE')} ·${esc(r.artist)}</div>
+              <div class="meta">${esc(r.week_ref || 'REFERENCE')} · ${esc(r.artist)}</div>
               <h2 class="title">${esc(r.title)}</h2>
-              <div class="desc">${esc(r.note \vert{}\vert{} '')}</div>${embed ? `<div class="embed-wrap"><iframe src="${esc(embed)}" allow="autoplay; encrypted-media" loading="lazy"></iframe></div>` : ''}
+              <div class="desc">${esc(r.note || '')}</div>
+              ${embed ? `<div class="embed-wrap"><iframe src="${esc(embed)}" allow="autoplay; encrypted-media" loading="lazy"></iframe></div>` : ''}
             </article>
           `;
         }).join('');
@@ -166,9 +173,10 @@
           const embed = toEmbedUrl(r.embed_url);
           return `
             <article class="card">
-              <div class="meta">${esc(r.semester)} ·${esc(r.student_name)}</div>
+              <div class="meta">${esc(r.semester)} · ${esc(r.student_name)}</div>
               <h2 class="title">${esc(r.track_title)}</h2>
-              <div class="desc">${esc(r.description \vert{}\vert{} '')}</div>${embed ? `<div class="embed-wrap"><iframe src="${esc(embed)}" allow="autoplay; encrypted-media" loading="lazy"></iframe></div>` : ''}
+              <div class="desc">${esc(r.description || '')}</div>
+              ${embed ? `<div class="embed-wrap"><iframe src="${esc(embed)}" allow="autoplay; encrypted-media" loading="lazy"></iframe></div>` : ''}
             </article>
           `;
         }).join('');
@@ -177,7 +185,8 @@
           <article class="card">
             <div class="meta">${esc(r.category)}</div>
             <h2 class="title">${esc(r.title)}</h2>
-            <div class="desc">${esc(r.note \vert{}\vert{} '')}</div>${r.url ? `<a class="link-btn" href="${esc(r.url)}" target="_blank" rel="noopener">링크 열기 →</a>` : ''}
+            <div class="desc">${esc(r.note || '')}</div>
+            ${r.url ? `<a class="link-btn" href="${esc(r.url)}" target="_blank" rel="noopener">링크 열기 →</a>` : ''}
           </article>
         `).join('');
       }
@@ -189,14 +198,28 @@
       app.innerHTML = '<div class="empty">불러오는 중...</div>';
 
       const orderParam = tab === 'weeks' ? 'week_number.asc' : 'id.desc';
-      const endpoint = `${SUPABASE_URL}/rest/v1/${tab}?select=*&order=${orderParam}`;  try { const res = await fetch(endpoint, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      const endpoint = `${SUPABASE_URL}/rest/v1/${tab}?select=*&order=${orderParam}`;
+
+      try {
+        const res = await fetch(endpoint, {
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
           }
         });
         if (!res.ok) {
           const txt = await res.text();
-          throw new Error(`${res.status}${txt}`);
+          throw new Error(`${res.status} ${txt}`);
         }
         const data = await res.json();
         renderCards(tab, data);
       } catch (err) {
-        app.innerHTML = `<div class="empty">불러오기 실패: ${esc(err.message)}</div>
+        app.innerHTML = `<div class="empty">불러오기 실패: ${esc(err && err.message ? err.message : err)}</div>`;
+      }
+    }
+
+    buttons.forEach(b => b.addEventListener('click', () => loadTab(b.dataset.tab)));
+    loadTab('weeks');
+  </script>
+</body>
+</html>
