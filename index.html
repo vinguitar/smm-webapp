@@ -12,6 +12,13 @@
       --text: #f3f5f8;
       --muted: #9aa3b2;
       --accent: #6ea8fe;
+      --accent-soft: rgba(110, 168, 254, 0.16);
+      --accent-border: rgba(110, 168, 254, 0.45);
+    }
+    body[data-course="adv"] {
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, 0.16);
+      --accent-border: rgba(52, 211, 153, 0.45);
     }
     * { box-sizing: border-box; }
     body {
@@ -19,19 +26,65 @@
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 84px;
+      padding-bottom: 92px;
     }
     header {
       position: sticky;
       top: 0;
-      background: rgba(15, 17, 21, 0.9);
+      background: rgba(15, 17, 21, 0.92);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
-      padding: 14px 16px;
+      padding: 12px 16px 14px;
       z-index: 10;
     }
+    .header-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
     header h1 { margin: 0; font-size: 17px; }
-    header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .course-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    header p { margin: 3px 0 10px; font-size: 12px; color: var(--muted); }
+    .course-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #12151b;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .course-toggle button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .course-toggle button.active[data-course="intro"] {
+      color: #cfe2ff;
+      background: rgba(110, 168, 254, 0.22);
+      border-color: rgba(110, 168, 254, 0.55);
+    }
+    .course-toggle button.active[data-course="adv"] {
+      color: #c7f9e5;
+      background: rgba(52, 211, 153, 0.22);
+      border-color: rgba(52, 211, 153, 0.55);
+    }
     main { max-width: 680px; margin: 0 auto; padding: 16px; }
     .card {
       background: var(--card);
@@ -40,7 +93,7 @@
       padding: 14px;
       margin-bottom: 12px;
     }
-    .meta { font-size: 12px; color: var(--accent); margin-bottom: 4px; }
+    .meta { font-size: 12px; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
     .title { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
     .desc { font-size: 14px; color: var(--muted); line-height: 1.5; white-space: pre-line; }
     .embed-wrap {
@@ -51,44 +104,57 @@
       background: #000;
     }
     iframe { width: 100%; height: 200px; border: 0; display: block; }
-    a.link-btn {
+    a.link-btn, button.jump-btn {
       display: inline-block;
       margin-top: 10px;
       color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
       text-decoration: none;
       font-size: 13px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
     }
     nav.tabbar {
       position: fixed;
       left: 0; right: 0; bottom: 0;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       background: rgba(18, 21, 28, 0.96);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--line);
-      padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
     }
     nav.tabbar button {
       background: none;
       border: 0;
       color: var(--muted);
-      font-size: 12px;
-      padding: 6px 4px;
+      font-size: 11px;
+      padding: 7px 2px;
       border-radius: 8px;
       cursor: pointer;
     }
     nav.tabbar button.active {
       color: var(--text);
-      background: rgba(110, 168, 254, 0.14);
+      background: var(--accent-soft);
       font-weight: 700;
     }
-    .empty { color: var(--muted); font-size: 14px; padding: 24px 0; text-align: center; }
+    .empty { color: var(--muted); font-size: 14px; padding: 28px 0; text-align: center; }
   </style>
 </head>
-<body>
+<body data-course="intro">
   <header>
-    <h1>Studio Music Making</h1>
-    <p id="subtitle">Week · 주차별 가이드</p>
+    <div class="header-top">
+      <h1>Studio Music Making</h1>
+      <span class="course-pill" id="courseBadge">입문반</span>
+    </div>
+    <p id="subtitle">Home · 공지 &amp; 하이라이트</p>
+    <div class="course-toggle" role="group" aria-label="분반 선택">
+      <button type="button" data-course="intro">입문 (Intro)</button>
+      <button type="button" data-course="adv">고급 (Advanced)</button>
+    </div>
   </header>
 
   <main id="app">
@@ -96,7 +162,8 @@
   </main>
 
   <nav class="tabbar">
-    <button type="button" class="active" data-tab="weeks">Week</button>
+    <button type="button" class="active" data-tab="home">Home</button>
+    <button type="button" data-tab="weeks">Week</button>
     <button type="button" data-tab="listening">Listening</button>
     <button type="button" data-tab="showcase">Showcase</button>
     <button type="button" data-tab="resources">Resources</button>
@@ -107,15 +174,29 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_HqPZMTiOIdn8wGsuXR1qHw_CjzwyuGN';
 
     const subtitles = {
+      home: 'Home · 공지 & 하이라이트',
       weeks: 'Week · 주차별 가이드',
       listening: 'Listening · 추천 음악 & 청취 포인트',
       showcase: 'Showcase · 학생 리믹스 & 작품',
       resources: 'Resources · 도구 & 팁'
     };
 
+    const tabLabels = {
+      home: 'Home',
+      weeks: 'Week',
+      listening: 'Listening',
+      showcase: 'Showcase',
+      resources: 'Resources'
+    };
+
     const app = document.getElementById('app');
     const subtitle = document.getElementById('subtitle');
-    const buttons = [...document.querySelectorAll('nav.tabbar button')];
+    const courseBadge = document.getElementById('courseBadge');
+    const tabButtons = [...document.querySelectorAll('nav.tabbar button')];
+    const courseButtons = [...document.querySelectorAll('.course-toggle button')];
+
+    let currentTab = 'home';
+    let currentCourse = localStorage.getItem('smm_course') === 'adv' ? 'adv' : 'intro';
 
     function esc(s = '') {
       return String(s).replace(/[&<>"']/g, m => ({
@@ -142,12 +223,35 @@
       return url;
     }
 
+    function syncCourseUI() {
+      document.body.dataset.course = currentCourse;
+      courseBadge.textContent = currentCourse === 'adv' ? '고급반' : '입문반';
+      courseButtons.forEach(b => b.classList.toggle('active', b.dataset.course === currentCourse));
+      localStorage.setItem('smm_course', currentCourse);
+    }
+
     function renderCards(tab, rows) {
       if (!Array.isArray(rows) || !rows.length) {
         app.innerHTML = '<div class="empty">아직 등록된 항목이 없습니다.</div>';
         return;
       }
-      if (tab === 'weeks') {
+      if (tab === 'home') {
+        app.innerHTML = rows.map(r => {
+          const validTarget = r.target_tab && subtitles[r.target_tab];
+          const btnText = r.target_label || `${tabLabels[r.target_tab] || ''} 보러 가기 →`;
+          return `
+            <article class="card">
+              <div class="meta">${esc(r.badge || 'NOTICE')}</div>
+              <h2 class="title">${esc(r.title)}</h2>
+              <div class="desc">${esc(r.body || '')}</div>
+              ${validTarget ? `<button type="button" class="jump-btn" data-jump="${esc(r.target_tab)}">${esc(btnText)}</button>` : ''}
+            </article>
+          `;
+        }).join('');
+        app.querySelectorAll('[data-jump]').forEach(btn => {
+          btn.addEventListener('click', () => loadTab(btn.dataset.jump));
+        });
+      } else if (tab === 'weeks') {
         app.innerHTML = rows.map(r => `
           <article class="card">
             <div class="meta">WEEK ${esc(r.week_number)}</div>
@@ -192,13 +296,15 @@
       }
     }
 
-    async function loadTab(tab) {
+    async function loadTab(tab = currentTab) {
+      currentTab = tab;
       subtitle.textContent = subtitles[tab];
-      buttons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
       app.innerHTML = '<div class="empty">불러오는 중...</div>';
 
       const orderParam = tab === 'weeks' ? 'week_number.asc' : 'id.desc';
-      const endpoint = `${SUPABASE_URL}/rest/v1/${tab}?select=*&order=${orderParam}`;
+      const courseFilter = encodeURIComponent(`in.(${currentCourse},all)`);
+      const endpoint = `${SUPABASE_URL}/rest/v1/${tab}?select=*&course=${courseFilter}&order=${orderParam}`;
 
       try {
         const res = await fetch(endpoint, {
@@ -218,8 +324,15 @@
       }
     }
 
-    buttons.forEach(b => b.addEventListener('click', () => loadTab(b.dataset.tab)));
-    loadTab('weeks');
+    tabButtons.forEach(b => b.addEventListener('click', () => loadTab(b.dataset.tab)));
+    courseButtons.forEach(b => b.addEventListener('click', () => {
+      currentCourse = b.dataset.course;
+      syncCourseUI();
+      loadTab(currentTab);
+    }));
+
+    syncCourseUI();
+    loadTab('home');
   </script>
 </body>
 </html>
