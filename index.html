@@ -174,6 +174,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_HqPZMTiOIdn8wGsuXR1qHw_CjzwyuGN';
 
     const ALL_TABS = ['home', 'weeks', 'listening', 'showcase', 'resources'];
+    const STORAGE_PREFIX = 'smm_swr_v1:';
 
     const subtitles = {
       home: 'Home · 공지 & 하이라이트',
@@ -200,12 +201,34 @@
     let currentTab = 'home';
     let currentCourse = localStorage.getItem('smm_course') === 'adv' ? 'adv' : 'intro';
 
-    // SWR 메모리 캐시 & 진행 중 요청 중복 방지
+    // 메모리 캐시 + localStorage 영속 캐시 + 진행 중 요청 중복 방지
     const dataCache = {};
     const inflight = {};
 
     function cacheKey(tab, course) {
       return `${tab}:${course}`;
+    }
+
+    function readCached(key) {
+      if (dataCache[key] !== undefined) return dataCache[key];
+      try {
+        const raw = localStorage.getItem(STORAGE_PREFIX + key);
+        if (!raw) return undefined;
+        const parsed = JSON.parse(raw);
+        dataCache[key] = parsed;
+        return parsed;
+      } catch (_) {
+        return undefined;
+      }
+    }
+
+    function writeCached(key, rows) {
+      dataCache[key] = rows;
+      try {
+        localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(rows));
+      } catch (_) {
+        // 용량 초과 시 무시 (메모리 캐시는 유지)
+      }
     }
 
     function esc(s = '') {
@@ -349,7 +372,7 @@
       subtitle.textContent = subtitles[tab];
       tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
 
-      const cached = dataCache[key];
+      const cached = readCached(key);
       if (cached !== undefined) {
         renderCards(tab, cached);
       } else {
@@ -359,9 +382,8 @@
       try {
         const freshData = await fetchTabData(tab, courseAtStart);
         const changed = JSON.stringify(cached) !== JSON.stringify(freshData);
-        dataCache[key] = freshData;
+        writeCached(key, freshData);
 
-        // 사용자가 그 사이에 다른 탭/분반으로 넘어갔으면 덮어쓰지 않음
         if (currentTab === tab && currentCourse === courseAtStart && (cached === undefined || changed)) {
           renderCards(tab, freshData);
         }
@@ -372,12 +394,16 @@
       }
     }
 
-    async function prefetchOtherTabs(course = currentCourse) {
-      const targets = ALL_TABS.filter(t => t !== currentTab);
-      await Promise.allSettled(targets.map(async (tab) => {
+    async function prefetchAllTabs(course = currentCourse) {
+      await Promise.allSettled(ALL_TABS.map(async (tab) => {
         const key = cacheKey(tab, course);
         const data = await fetchTabData(tab, course);
-        dataCache[key] = data;
+        const prev = readCached(key);
+        writeCached(key, data);
+
+        if (currentTab === tab && currentCourse === course && JSON.stringify(prev) !== JSON.stringify(data)) {
+          renderCards(tab, data);
+        }
       }));
     }
 
@@ -386,11 +412,12 @@
       currentCourse = b.dataset.course;
       syncCourseUI();
       loadTab(currentTab);
-      prefetchOtherTabs(currentCourse);
+      prefetchAllTabs(currentCourse);
     }));
 
     syncCourseUI();
-    loadTab('home').then(() => prefetchOtherTabs(currentCourse));
+    loadTab(currentTab);
+    prefetchAllTabs(currentCourse);
   </script>
 </body>
 </html>
