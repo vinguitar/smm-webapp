@@ -20,7 +20,7 @@
       --accent-soft: rgba(52, 211, 153, 0.16);
       --accent-border: rgba(52, 211, 153, 0.45);
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
@@ -173,6 +173,8 @@
     const SUPABASE_URL = 'https://artmazerzoyqqdyfmfqq.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_HqPZMTiOIdn8wGsuXR1qHw_CjzwyuGN';
 
+    const ALL_TABS = ['home', 'weeks', 'listening', 'showcase', 'resources'];
+
     const subtitles = {
       home: 'Home · 공지 & 하이라이트',
       weeks: 'Week · 주차별 가이드',
@@ -197,6 +199,14 @@
 
     let currentTab = 'home';
     let currentCourse = localStorage.getItem('smm_course') === 'adv' ? 'adv' : 'intro';
+
+    // SWR 메모리 캐시 & 진행 중 요청 중복 방지
+    const dataCache = {};
+    const inflight = {};
+
+    function cacheKey(tab, course) {
+      return `${tab}:${course}`;
+    }
 
     function esc(s = '') {
       return String(s).replace(/[&<>"']/g, m => ({
@@ -230,13 +240,12 @@
       localStorage.setItem('smm_course', currentCourse);
     }
 
-    function renderCards(tab, rows) {
+    function buildCardsHtml(tab, rows) {
       if (!Array.isArray(rows) || !rows.length) {
-        app.innerHTML = '<div class="empty">아직 등록된 항목이 없습니다.</div>';
-        return;
+        return '<div class="empty">아직 등록된 항목이 없습니다.</div>';
       }
       if (tab === 'home') {
-        app.innerHTML = rows.map(r => {
+        return rows.map(r => {
           const validTarget = r.target_tab && subtitles[r.target_tab];
           const btnText = r.target_label || `${tabLabels[r.target_tab] || ''} 보러 가기 →`;
           return `
@@ -248,11 +257,9 @@
             </article>
           `;
         }).join('');
-        app.querySelectorAll('[data-jump]').forEach(btn => {
-          btn.addEventListener('click', () => loadTab(btn.dataset.jump));
-        });
-      } else if (tab === 'weeks') {
-        app.innerHTML = rows.map(r => `
+      }
+      if (tab === 'weeks') {
+        return rows.map(r => `
           <article class="card">
             <div class="meta">WEEK ${esc(r.week_number)}</div>
             <h2 class="title">${esc(r.title)}</h2>
@@ -260,8 +267,9 @@
             ${r.checklist ? `<div class="desc" style="margin-top:8px;"><strong>체크리스트:</strong> ${esc(r.checklist)}</div>` : ''}
           </article>
         `).join('');
-      } else if (tab === 'listening') {
-        app.innerHTML = rows.map(r => {
+      }
+      if (tab === 'listening') {
+        return rows.map(r => {
           const embed = toEmbedUrl(r.embed_url);
           return `
             <article class="card">
@@ -272,8 +280,9 @@
             </article>
           `;
         }).join('');
-      } else if (tab === 'showcase') {
-        app.innerHTML = rows.map(r => {
+      }
+      if (tab === 'showcase') {
+        return rows.map(r => {
           const embed = toEmbedUrl(r.embed_url);
           return `
             <article class="card">
@@ -284,29 +293,35 @@
             </article>
           `;
         }).join('');
-      } else {
-        app.innerHTML = rows.map(r => `
-          <article class="card">
-            <div class="meta">${esc(r.category)}</div>
-            <h2 class="title">${esc(r.title)}</h2>
-            <div class="desc">${esc(r.note || '')}</div>
-            ${r.url ? `<a class="link-btn" href="${esc(r.url)}" target="_blank" rel="noopener">링크 열기 →</a>` : ''}
-          </article>
-        `).join('');
+      }
+      return rows.map(r => `
+        <article class="card">
+          <div class="meta">${esc(r.category)}</div>
+          <h2 class="title">${esc(r.title)}</h2>
+          <div class="desc">${esc(r.note || '')}</div>
+          ${r.url ? `<a class="link-btn" href="${esc(r.url)}" target="_blank" rel="noopener">링크 열기 →</a>` : ''}
+        </article>
+      `).join('');
+    }
+
+    function renderCards(tab, rows) {
+      app.innerHTML = buildCardsHtml(tab, rows);
+      if (tab === 'home') {
+        app.querySelectorAll('[data-jump]').forEach(btn => {
+          btn.addEventListener('click', () => loadTab(btn.dataset.jump));
+        });
       }
     }
 
-    async function loadTab(tab = currentTab) {
-      currentTab = tab;
-      subtitle.textContent = subtitles[tab];
-      tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-      app.innerHTML = '<div class="empty">불러오는 중...</div>';
+    async function fetchTabData(tab, course) {
+      const key = cacheKey(tab, course);
+      if (inflight[key]) return inflight[key];
 
       const orderParam = tab === 'weeks' ? 'week_number.asc' : 'id.desc';
-      const courseFilter = encodeURIComponent(`in.(${currentCourse},all)`);
+      const courseFilter = encodeURIComponent(`in.(${course},all)`);
       const endpoint = `${SUPABASE_URL}/rest/v1/${tab}?select=*&course=${courseFilter}&order=${orderParam}`;
 
-      try {
+      const req = (async () => {
         const res = await fetch(endpoint, {
           headers: {
             apikey: SUPABASE_ANON_KEY,
@@ -317,11 +332,53 @@
           const txt = await res.text();
           throw new Error(`${res.status} ${txt}`);
         }
-        const data = await res.json();
-        renderCards(tab, data);
-      } catch (err) {
-        app.innerHTML = `<div class="empty">불러오기 실패: ${esc(err && err.message ? err.message : err)}</div>`;
+        return res.json();
+      })().finally(() => {
+        delete inflight[key];
+      });
+
+      inflight[key] = req;
+      return req;
+    }
+
+    async function loadTab(tab = currentTab) {
+      const courseAtStart = currentCourse;
+      const key = cacheKey(tab, courseAtStart);
+
+      currentTab = tab;
+      subtitle.textContent = subtitles[tab];
+      tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+
+      const cached = dataCache[key];
+      if (cached !== undefined) {
+        renderCards(tab, cached);
+      } else {
+        app.innerHTML = '<div class="empty">불러오는 중...</div>';
       }
+
+      try {
+        const freshData = await fetchTabData(tab, courseAtStart);
+        const changed = JSON.stringify(cached) !== JSON.stringify(freshData);
+        dataCache[key] = freshData;
+
+        // 사용자가 그 사이에 다른 탭/분반으로 넘어갔으면 덮어쓰지 않음
+        if (currentTab === tab && currentCourse === courseAtStart && (cached === undefined || changed)) {
+          renderCards(tab, freshData);
+        }
+      } catch (err) {
+        if (currentTab === tab && currentCourse === courseAtStart && cached === undefined) {
+          app.innerHTML = `<div class="empty">불러오기 실패: ${esc(err && err.message ? err.message : err)}</div>`;
+        }
+      }
+    }
+
+    async function prefetchOtherTabs(course = currentCourse) {
+      const targets = ALL_TABS.filter(t => t !== currentTab);
+      await Promise.allSettled(targets.map(async (tab) => {
+        const key = cacheKey(tab, course);
+        const data = await fetchTabData(tab, course);
+        dataCache[key] = data;
+      }));
     }
 
     tabButtons.forEach(b => b.addEventListener('click', () => loadTab(b.dataset.tab)));
@@ -329,10 +386,11 @@
       currentCourse = b.dataset.course;
       syncCourseUI();
       loadTab(currentTab);
+      prefetchOtherTabs(currentCourse);
     }));
 
     syncCourseUI();
-    loadTab('home');
+    loadTab('home').then(() => prefetchOtherTabs(currentCourse));
   </script>
 </body>
 </html>
